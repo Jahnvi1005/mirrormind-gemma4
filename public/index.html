@@ -1,88 +1,470 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>On-device Inference with Gemma 4</title>
-    <link rel="stylesheet" href="./style.css">
-  </head>
-  <body>
-    <!-- Top Header & Watermark -->
-    <header class="app-header">
-      <h1>On-device Inference with Gemma 4</h1>
-      <div class="made-by">
-        Made with 🧡 by <img src="./google-dev.png" alt="Google Dev" class="google-logo" /> Nitin Tiwari
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MirrorMind — AI Interview Coach</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg: #080c12;
+  --navy: #0d1520;
+  --card: #111927;
+  --card2: #162030;
+  --border: #1e2d42;
+  --border2: #253548;
+  --gold: #c9a84c;
+  --gold2: #e8c97a;
+  --blue: #3b82f6;
+  --green: #22c55e;
+  --red: #ef4444;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --muted2: #94a3b8;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', sans-serif;
+  min-height: 100vh;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 600px at 0% 0%, rgba(201,168,76,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 600px 500px at 100% 100%, rgba(59,130,246,0.05) 0%, transparent 60%),
+    repeating-linear-gradient(0deg, transparent, transparent 80px, rgba(255,255,255,0.007) 80px, rgba(255,255,255,0.007) 81px),
+    repeating-linear-gradient(90deg, transparent, transparent 80px, rgba(255,255,255,0.007) 80px, rgba(255,255,255,0.007) 81px);
+  pointer-events: none;
+  z-index: 0;
+}
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 28px; position: relative; z-index: 1; }
+header { padding: 36px 0 0; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  background: linear-gradient(135deg, #1a2a3a, #1e3448);
+  border: 1px solid var(--gold);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 20px rgba(201,168,76,0.15);
+}
+.brand-name { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+.brand-name em { color: var(--gold); font-style: normal; }
+.brand-tag {
+  font-size: 11px; font-weight: 500; color: var(--muted2); letter-spacing: 1.5px;
+  text-transform: uppercase; padding: 4px 12px; border: 1px solid var(--border2); border-radius: 20px;
+}
+#modelStatus {
+  display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted);
+  padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.status-dot.green { background: var(--green); box-shadow: 0 0 6px rgba(34,197,94,0.5); }
+.status-dot.pulse { animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.hero { padding: 64px 0 48px; text-align: center; }
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 20px;
+}
+.hero-eyebrow::before,.hero-eyebrow::after { content:''; width:32px; height:1px; background:var(--gold); opacity:0.4; }
+h1 { font-family:'Playfair Display',serif; font-size:clamp(38px,6vw,62px); font-weight:700; line-height:1.1; letter-spacing:-1px; margin-bottom:18px; }
+h1 .accent { color: var(--gold); }
+.hero-sub { font-size:16px; font-weight:300; color:var(--muted2); max-width:500px; margin:0 auto; line-height:1.65; }
+.steps-bar {
+  display:flex; align-items:center; margin:0 0 40px;
+  padding:24px 28px; background:var(--card); border:1px solid var(--border); border-radius:16px;
+}
+.step-item { display:flex; align-items:center; gap:12px; flex:1; opacity:0.4; transition:opacity 0.4s; }
+.step-item.active { opacity:1; }
+.step-item.done { opacity:0.7; }
+.step-num {
+  width:36px; height:36px; border-radius:50%; border:2px solid var(--border2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; font-weight:600; color:var(--muted); flex-shrink:0; transition:all 0.4s;
+}
+.step-item.active .step-num { border-color:var(--gold); color:var(--gold); background:rgba(201,168,76,0.1); box-shadow:0 0 16px rgba(201,168,76,0.2); }
+.step-item.done .step-num { border-color:var(--green); background:rgba(34,197,94,0.1); color:var(--green); }
+.step-label { font-size:13px; font-weight:500; }
+.step-desc { font-size:11px; color:var(--muted); margin-top:2px; }
+.step-connector { flex:0 0 40px; height:1px; background:var(--border); margin:0 8px; }
+.panel { display:none; animation:fadeIn 0.4s ease; }
+.panel.active { display:block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.upload-card { background:var(--card); border:1px solid var(--border); border-radius:20px; overflow:hidden; }
+.card-header { padding:22px 28px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px; }
+.card-icon { width:38px; height:38px; border-radius:10px; background:rgba(201,168,76,0.1); border:1px solid rgba(201,168,76,0.2); display:flex; align-items:center; justify-content:center; font-size:17px; }
+.card-title { font-family:'Playfair Display',serif; font-size:18px; font-weight:600; }
+.card-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+.drop-zone {
+  margin:28px; border:2px dashed var(--border2); border-radius:16px;
+  padding:60px 28px; text-align:center; cursor:pointer; transition:all 0.25s;
+}
+.drop-zone:hover { border-color:var(--gold); background:rgba(201,168,76,0.03); }
+.drop-zone.over { border-color:var(--gold); background:rgba(201,168,76,0.06); }
+.drop-icon { width:64px; height:64px; background:var(--card2); border-radius:18px; border:1px solid var(--border2); display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 20px; }
+.drop-zone h3 { font-family:'Playfair Display',serif; font-size:17px; margin-bottom:8px; }
+.drop-zone p { font-size:13px; color:var(--muted); line-height:1.5; }
+#resumePreview { margin:0 28px 28px; border-radius:14px; overflow:hidden; border:1px solid var(--border2); display:none; position:relative; }
+#resumeImg { width:100%; max-height:300px; object-fit:cover; display:block; }
+.preview-actions { position:absolute; bottom:12px; right:12px; }
+.pill-btn { padding:7px 14px; border-radius:8px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid var(--border2); font-family:'IBM Plex Sans',sans-serif; transition:all 0.2s; }
+.pill-btn.ghost { background:rgba(8,12,18,0.8); color:var(--muted2); backdrop-filter:blur(8px); }
+#resumeResult { margin:0 28px 28px; padding:20px; background:var(--card2); border-radius:14px; border:1px solid rgba(34,197,94,0.2); display:none; }
+.result-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.5px; color:var(--green); margin-bottom:10px; }
+#resumeResultText { font-size:13px; color:var(--muted2); line-height:1.7; font-family:'IBM Plex Mono',monospace; white-space:pre-wrap; }
+.card-footer { padding:20px 28px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; }
+.cta-btn { display:inline-flex; align-items:center; gap:8px; padding:14px 28px; border-radius:12px; font-family:'IBM Plex Sans',sans-serif; font-size:14px; font-weight:600; cursor:pointer; transition:all 0.2s; border:none; }
+.cta-gold { background:var(--gold); color:#080c12; }
+.cta-gold:hover { background:var(--gold2); transform:translateY(-1px); box-shadow:0 8px 24px rgba(201,168,76,0.25); }
+.cta-gold:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; }
+.cta-outline { background:transparent; color:var(--muted2); border:1px solid var(--border2); }
+.cta-outline:hover { border-color:var(--gold); color:var(--gold); }
+.record-card { background:var(--card); border:1px solid var(--border); border-radius:20px; }
+.record-body { padding:28px; }
+.question-box { background:linear-gradient(135deg,rgba(201,168,76,0.08),rgba(201,168,76,0.03)); border:1px solid rgba(201,168,76,0.2); border-radius:14px; padding:22px 24px; margin-bottom:28px; }
+.q-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.5px; color:var(--gold); margin-bottom:10px; }
+.q-text { font-family:'Playfair Display',serif; font-size:20px; font-weight:600; color:var(--text); line-height:1.4; }
+.q-hint { margin-top:10px; font-size:12px; color:var(--muted); }
+.visualizer-wrap { display:flex; align-items:center; justify-content:center; gap:4px; height:60px; margin:24px 0; }
+.bar { width:4px; border-radius:2px; background:var(--border2); height:8px; transition:height 0.1s,background 0.3s; }
+.bar.active { background:var(--gold); animation:wavebar 0.8s ease infinite; }
+.bar:nth-child(2n){animation-delay:0.1s} .bar:nth-child(3n){animation-delay:0.2s} .bar:nth-child(4n){animation-delay:0.15s} .bar:nth-child(5n){animation-delay:0.25s}
+@keyframes wavebar { 0%,100%{height:8px} 50%{height:40px} }
+.record-center { text-align:center; }
+.big-record-btn { width:96px; height:96px; border-radius:50%; background:var(--card2); border:2px solid var(--border2); cursor:pointer; font-size:36px; display:flex; align-items:center; justify-content:center; margin:0 auto 16px; transition:all 0.25s; }
+.big-record-btn:hover { border-color:var(--red); background:rgba(239,68,68,0.08); }
+.big-record-btn.recording { border-color:var(--red); background:rgba(239,68,68,0.12); animation:ripple 1.5s infinite; }
+@keyframes ripple { 0%{box-shadow:0 0 0 0 rgba(239,68,68,0.4)} 70%{box-shadow:0 0 0 20px rgba(239,68,68,0)} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0)} }
+.record-status { font-size:14px; color:var(--muted2); margin-bottom:8px; }
+.record-time { font-family:'IBM Plex Mono',monospace; font-size:28px; font-weight:500; color:var(--text); letter-spacing:2px; margin-bottom:24px; }
+.record-done { display:none; align-items:center; gap:10px; justify-content:center; padding:12px 20px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.2); border-radius:12px; margin-bottom:20px; font-size:13px; color:var(--green); font-weight:500; }
+.feedback-card { background:var(--card); border:1px solid var(--border); border-radius:20px; overflow:hidden; }
+.feedback-loading { padding:60px 28px; text-align:center; }
+.loading-label { font-family:'Playfair Display',serif; font-size:20px; color:var(--text); margin-bottom:8px; }
+.loading-sub { font-size:13px; color:var(--muted); margin-bottom:32px; }
+.progress-bar-wrap { width:200px; height:3px; background:var(--border); border-radius:2px; margin:0 auto; overflow:hidden; }
+.progress-bar-inner { height:100%; background:linear-gradient(90deg,var(--gold),var(--gold2)); border-radius:2px; animation:loadbar 3s ease-in-out infinite; }
+@keyframes loadbar { 0%{width:0%;margin-left:0%} 50%{width:70%} 100%{width:0%;margin-left:100%} }
+.feedback-body { padding:28px; display:none; }
+.feedback-header { display:flex; align-items:center; gap:12px; margin-bottom:24px; padding-bottom:20px; border-bottom:1px solid var(--border); }
+.score-circle { width:72px; height:72px; border-radius:50%; background:linear-gradient(135deg,rgba(201,168,76,0.15),rgba(201,168,76,0.05)); border:2px solid var(--gold); display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; }
+.score-num { font-family:'Playfair Display',serif; font-size:22px; font-weight:700; color:var(--gold); line-height:1; }
+.score-label { font-size:9px; color:var(--muted); letter-spacing:0.5px; }
+.feedback-title { font-family:'Playfair Display',serif; font-size:20px; font-weight:600; margin-bottom:4px; }
+.feedback-meta { font-size:13px; color:var(--muted); }
+#feedbackText { font-size:14px; line-height:1.8; color:var(--muted2); white-space:pre-wrap; }
+.restart-wrap { padding:20px 28px; border-top:1px solid var(--border); display:none; justify-content:space-between; align-items:center; }
+.restart-wrap p { font-size:13px; color:var(--muted); }
+footer { text-align:center; padding:40px 0 48px; font-size:11px; color:var(--muted); opacity:0.45; letter-spacing:0.3px; }
+.dots { display:inline-flex; gap:4px; align-items:center; }
+.dots span { width:6px; height:6px; border-radius:50%; background:var(--bg); animation:dotpulse 1.2s infinite; }
+.dots span:nth-child(2){animation-delay:.15s} .dots span:nth-child(3){animation-delay:.3s}
+@keyframes dotpulse{0%,80%,100%{transform:scale(0.6);opacity:0.4}40%{transform:scale(1);opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🪞</div>
+      <div>
+        <div class="brand-name">Mirror<em>Mind</em></div>
+        <div style="font-size:11px;color:var(--muted);letter-spacing:0.5px">AI Interview Coach</div>
       </div>
-    </header>
-
-    <div class="container">
-      <!-- Sleek Tabs Navigation -->
-      <div class="tabs">
-        <button class="tab-btn active" data-type="image">Image</button>
-        <button class="tab-btn" data-type="audio">Audio</button>
-        <button class="tab-btn" data-type="text">Text</button>
-      </div>
-
-      <div class="controls-grid" id="controls-grid">
-        <div class="input-section">
-          
-          <!-- Upload Group (Hides in Text Mode) -->
-          <div class="form-group" id="upload-group">
-            <label id="upload-label">Upload Image:</label>
-            
-            <!-- Image Upload -->
-            <input type="file" id="image-upload" accept="image/*" />
-            
-            <!-- Audio Controls (Hidden by default) -->
-            <div id="audio-input-methods" style="display: none;">
-              <div class="audio-controls-row">
-                <button id="record-btn" class="record-btn">🎤 Record Speech</button>
-                <span class="or-text">OR</span>
-                <input type="file" id="audio-upload" accept="audio/wav" />
-              </div>
-              <p id="record-status" class="record-status"></p>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Prompt:</label>
-            <textarea id="prompt-input" rows="3">Describe this image.</textarea>
-          </div>
-          
-          <button id="run-btn" disabled>Connecting to Server...</button>
-        </div>
-
-        <!-- Preview Panel (Hides in Text Mode) -->
-        <div class="media-preview" id="media-preview-container">
-          <h4>Media Preview</h4>
-          
-          <img id="image-preview" style="display: none;" alt="Preview" />
-          <canvas id="image-canvas" style="display: none;"></canvas>
-          
-          <audio id="audio-preview" controls style="display: none;"></audio>
-          <p id="no-media-text">No media uploaded yet.</p>
-        </div>
-      </div>
-
-      <div id="status-container">
-        <p id="status-text" class="status-bold">Status: Connecting...</p>
-        <progress id="progress-bar" value="0" max="100" style="display:none;"></progress>
-      </div>
-
-      <!-- NEW: Stats Header -->
-      <div class="output-header">
-        <h3 class="output-title">Model Output:</h3>
-        <div id="stats-container" style="display: none;">
-          <span id="time-stat" class="stat-tag time-tag">Time: 0.0s</span>
-          <span id="token-stat" class="stat-tag speed-tag">Speed: 0.0 t/s</span>
-        </div>
-      </div>
-      
-      <div id="output-box"></div>
     </div>
-    
-    <div id="toast" class="toast">Model loaded successfully!</div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="brand-tag">Gemma 4 · On-Device</div>
+      <div id="modelStatus">
+        <div class="status-dot pulse" id="statusDot"></div>
+        <span id="statusText">Loading model...</span>
+      </div>
+    </div>
+  </header>
 
-    <script src="./main.js"></script>
-  </body>
+  <div class="hero">
+    <div class="hero-eyebrow">AI-Powered Career Coach</div>
+    <h1>Nail Your Next<br><span class="accent">Interview</span></h1>
+    <p class="hero-sub">Upload your resume, record your answer, and get expert-level professional feedback — powered by Gemma 4, running entirely on your device.</p>
+  </div>
+
+  <div class="steps-bar">
+    <div class="step-item active" id="step1-indicator">
+      <div class="step-num" id="sn1">1</div>
+      <div><div class="step-label">Upload Resume</div><div class="step-desc">Photo or scan</div></div>
+    </div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="step2-indicator">
+      <div class="step-num" id="sn2">2</div>
+      <div><div class="step-label">Record Answer</div><div class="step-desc">Tell me about yourself</div></div>
+    </div>
+    <div class="step-connector"></div>
+    <div class="step-item" id="step3-indicator">
+      <div class="step-num" id="sn3">3</div>
+      <div><div class="step-label">Get Feedback</div><div class="step-desc">AI coaching report</div></div>
+    </div>
+  </div>
+
+  <!-- PANEL 1 -->
+  <div class="panel active" id="panel1">
+    <div class="upload-card">
+      <div class="card-header">
+        <div class="card-icon">📄</div>
+        <div><div class="card-title">Upload Your Resume</div><div class="card-sub">Gemma 4 will read and understand your background</div></div>
+      </div>
+      <div class="drop-zone" id="dropZone" ondragover="dOver(event)" ondragleave="dLeave()" ondrop="dDrop(event)" onclick="document.getElementById('fileIn').click()">
+        <input type="file" id="fileIn" accept="image/*" onchange="onFile(event)" style="display:none"/>
+        <div class="drop-icon">📁</div>
+        <h3>Drop your resume here</h3>
+        <p>Any format: printed, scanned, photographed<br>Works with handwritten notes too</p>
+      </div>
+      <div id="resumePreview">
+        <img id="resumeImg" src="" alt="Resume"/>
+        <div class="preview-actions"><button class="pill-btn ghost" onclick="clearResume()">✕ Change</button></div>
+      </div>
+      <div id="resumeResult">
+        <div class="result-label">✓ Resume Analyzed</div>
+        <div id="resumeResultText"></div>
+      </div>
+      <div class="card-footer">
+        <button class="cta-btn cta-gold" id="analyzeBtn" onclick="analyzeResume()" disabled>
+          <span class="dots" id="analyzeDots" style="display:none"><span></span><span></span><span></span></span>
+          <span id="analyzeBtnText">Analyze Resume →</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 2 -->
+  <div class="panel" id="panel2">
+    <div class="record-card">
+      <div class="card-header">
+        <div class="card-icon">🎙️</div>
+        <div><div class="card-title">Answer the Interview Question</div><div class="card-sub">Speak naturally — Gemma 4 will analyze your response</div></div>
+      </div>
+      <div class="record-body">
+        <div class="question-box">
+          <div class="q-label">Interview Question</div>
+          <div class="q-text">"Tell me about yourself and why you're the right fit for this role."</div>
+          <div class="q-hint">💡 Tip: Aim for 60–90 seconds. Mention your key skills, experience, and what drives you.</div>
+        </div>
+        <div class="visualizer-wrap">
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+        <div class="record-center">
+          <div class="big-record-btn" id="recBtn" onclick="toggleRec()">🎙️</div>
+          <div class="record-status" id="recStatus">Click to start recording</div>
+          <div class="record-time" id="recTime">00:00</div>
+          <div class="record-done" id="recDone">✓ &nbsp; Recording saved — ready for analysis</div>
+          <div style="display:flex;gap:12px;justify-content:center">
+            <button class="cta-btn cta-outline" onclick="goStep(1)">← Back</button>
+            <button class="cta-btn cta-gold" id="getFeedbackBtn" onclick="getFeedback()" disabled>
+              <span class="dots" id="feedbackDots" style="display:none"><span></span><span></span><span></span></span>
+              <span id="feedbackBtnText">Get My Feedback →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 3 -->
+  <div class="panel" id="panel3">
+    <div class="feedback-card">
+      <div class="card-header">
+        <div class="card-icon">⭐</div>
+        <div><div class="card-title">Your Interview Coaching Report</div><div class="card-sub">Powered by Gemma 4 — 100% private, runs on your device</div></div>
+      </div>
+      <div class="feedback-loading" id="feedbackLoading">
+        <div class="loading-label">Gemma 4 is reviewing your answer...</div>
+        <div class="loading-sub">Analyzing clarity, professionalism, and structure</div>
+        <div class="progress-bar-wrap"><div class="progress-bar-inner"></div></div>
+      </div>
+      <div class="feedback-body" id="feedbackBody">
+        <div class="feedback-header">
+          <div class="score-circle">
+            <div class="score-num" id="scoreNum">—</div>
+            <div class="score-label">SCORE</div>
+          </div>
+          <div>
+            <div class="feedback-title">Interview Coaching Report</div>
+            <div class="feedback-meta">Based on your resume and recorded answer</div>
+          </div>
+        </div>
+        <div id="feedbackText"></div>
+      </div>
+      <div class="restart-wrap" id="restartWrap">
+        <p>Try again with a different answer to improve your score.</p>
+        <div style="display:flex;gap:10px">
+          <button class="cta-btn cta-outline" onclick="goStep(2)">🎙️ Re-record</button>
+          <button class="cta-btn cta-gold" onclick="restart()">Start Over</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>MirrorMind · Built with Gemma 4 E2B · On-Device AI · No data sent to cloud · Built at Google Mumbai 2026</footer>
+</div>
+
+<script>
+let resumeBase64=null,resumeData='',audioBase64=null,mediaRecorder=null,audioChunks=[],isRecording=false,timerInterval=null,seconds=0;
+
+async function checkStatus(){
+  try{
+    const r=await fetch('/api/status-check'),d=await r.json();
+    const dot=document.getElementById('statusDot'),txt=document.getElementById('statusText');
+    if(d.state==='ready'){dot.className='status-dot green';txt.textContent='Gemma 4 Ready';}
+    else{dot.className='status-dot pulse';txt.textContent=d.message||'Loading...';setTimeout(checkStatus,2000);}
+  }catch(e){document.getElementById('statusText').textContent='Server offline';setTimeout(checkStatus,3000);}
+}
+checkStatus();
+
+function goStep(n){
+  document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('active',i===n-1));
+  [1,2,3].forEach(i=>{
+    const el=document.getElementById('step'+i+'-indicator'),sn=document.getElementById('sn'+i);
+    el.classList.remove('active','done');
+    if(i<n){el.classList.add('done');sn.textContent='✓';}
+    else if(i===n){el.classList.add('active');sn.textContent=i;}
+    else{sn.textContent=i;}
+  });
+}
+
+function dOver(e){e.preventDefault();document.getElementById('dropZone').classList.add('over');}
+function dLeave(){document.getElementById('dropZone').classList.remove('over');}
+function dDrop(e){e.preventDefault();dLeave();processFile(e.dataTransfer.files[0]);}
+function onFile(e){processFile(e.target.files[0]);}
+
+function processFile(file){
+  if(!file||!file.type.startsWith('image/'))return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    resumeBase64=e.target.result;
+    document.getElementById('resumeImg').src=resumeBase64;
+    document.getElementById('resumePreview').style.display='block';
+    document.getElementById('dropZone').style.display='none';
+    document.getElementById('resumeResult').style.display='none';
+    resumeData='';
+    document.getElementById('analyzeBtn').disabled=false;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearResume(){
+  resumeBase64=null;resumeData='';
+  document.getElementById('resumePreview').style.display='none';
+  document.getElementById('dropZone').style.display='block';
+  document.getElementById('resumeResult').style.display='none';
+  document.getElementById('analyzeBtn').disabled=true;
+  document.getElementById('fileIn').value='';
+}
+
+async function analyzeResume(){
+  if(!resumeBase64)return;
+  const btn=document.getElementById('analyzeBtn'),dots=document.getElementById('analyzeDots'),btnTxt=document.getElementById('analyzeBtnText');
+  btn.disabled=true;dots.style.display='inline-flex';btnTxt.style.display='none';
+
+  const prompt=`You are an expert HR professional. Analyze this resume image and extract:\n\nNAME: [full name]\nROLE: [current/most recent title]\nEXPERIENCE: [total years]\nTOP SKILLS: [top 3-5 skills]\nEDUCATION: [highest degree and institution]\nSTANDOUT: [most impressive achievement]\n\nBe concise. Only include what is clearly visible.`;
+
+  try{
+    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inputType:'image',prompt,imageBase64:resumeBase64})});
+    let text='';
+    const reader=res.body.getReader(),decoder=new TextDecoder();
+    const resultEl=document.getElementById('resumeResultText');
+    document.getElementById('resumeResult').style.display='block';
+    while(true){const{done,value}=await reader.read();if(done)break;text+=decoder.decode(value);resultEl.textContent=text;}
+    resumeData=text;
+    dots.style.display='none';
+    btnTxt.style.display='inline';
+    btnTxt.textContent='✓ Continue to Step 2 →';
+    btn.disabled=false;
+    btn.onclick=()=>goStep(2);
+  }catch(e){
+    alert('Error: '+e.message);
+    btn.disabled=false;dots.style.display='none';btnTxt.style.display='inline';btnTxt.textContent='Try Again';
+  }
+}
+
+async function toggleRec(){
+  if(!isRecording){
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const aC=new AudioContext({sampleRate:16000});const src=aC.createMediaStreamSource(stream);const proc=aC.createScriptProcessor(4096,1,1);let pd=[];proc.onaudioprocess=e=>{pd.push(new Float32Array(e.inputBuffer.getChannelData(0)));};src.connect(proc);proc.connect(aC.destination);mediaRecorder={stop:()=>{proc.disconnect();src.disconnect();aC.close();stream.getTracks().forEach(t=>t.stop());const len=pd.reduce((a,b)=>a+b.length,0);const m=new Float32Array(len);let o=0;pd.forEach(c=>{m.set(c,o);o+=c.length;});const buf=new ArrayBuffer(44+m.length*2);const v=new DataView(buf);const ws=(off,s)=>{for(let i=0;i<s.length;i++)v.setUint8(off+i,s.charCodeAt(i));};ws(0,'RIFF');v.setUint32(4,36+m.length*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,m.length*2,true);for(let i=0;i<m.length;i++){const s=Math.max(-1,Math.min(1,m[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7FFF,true);}const blob=new Blob([buf],{type:'audio/wav'});const r=new FileReader();r.onload=e=>{audioBase64=e.target.result;document.getElementById('recDone').style.display='flex';document.getElementById('getFeedbackBtn').disabled=false;stopBars();};r.readAsDataURL(blob);}};isRecording=true;seconds=0;startTimer();startBars();
+      mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+      mediaRecorder.onstop=()=>{
+        const blob=new Blob(audioChunks,{type:'audio/wav'}),reader=new FileReader();
+        reader.onload=e=>{audioBase64=e.target.result;document.getElementById('recDone').style.display='flex';document.getElementById('getFeedbackBtn').disabled=false;stopBars();};
+        reader.readAsDataURL(blob);stream.getTracks().forEach(t=>t.stop());
+      };
+      mediaRecorder.start();isRecording=true;seconds=0;startTimer();startBars();
+      document.getElementById('recBtn').classList.add('recording');
+      document.getElementById('recBtn').textContent='⏹️';
+      document.getElementById('recStatus').textContent='Recording in progress...';
+      document.getElementById('recStatus').style.color='var(--red)';
+      document.getElementById('recDone').style.display='none';
+    }catch(e){alert('Please allow microphone access.');}
+  }else{
+    mediaRecorder.stop();isRecording=false;clearInterval(timerInterval);
+    document.getElementById('recBtn').classList.remove('recording');
+    document.getElementById('recBtn').textContent='🎙️';
+    document.getElementById('recStatus').textContent='Processing...';
+    document.getElementById('recStatus').style.color='var(--muted2)';
+  }
+}
+
+function startTimer(){timerInterval=setInterval(()=>{seconds++;const m=String(Math.floor(seconds/60)).padStart(2,'0'),s=String(seconds%60).padStart(2,'0');document.getElementById('recTime').textContent=m+':'+s;},1000);}
+function startBars(){document.querySelectorAll('.bar').forEach(b=>b.classList.add('active'));}
+function stopBars(){document.querySelectorAll('.bar').forEach(b=>b.classList.remove('active'));}
+
+async function getFeedback(){
+  if(!audioBase64)return;
+  goStep(3);
+  document.getElementById('feedbackLoading').style.display='block';
+  document.getElementById('feedbackBody').style.display='none';
+  document.getElementById('restartWrap').style.display='none';
+
+  const resumeContext=resumeData?`\n\nCandidate Resume:\n${resumeData}\n`:'';
+  const prompt=`You are an elite interview coach with 20 years of experience helping candidates land jobs at top companies like Google, Microsoft, and Amazon.${resumeContext}\n\nThe candidate just answered: "Tell me about yourself and why you're the right fit for this role."\n\nProvide a detailed, honest coaching report:\n\n📝 WHAT THEY SAID\n(Brief summary of their answer)\n\n⭐ OVERALL SCORE: X/10\n\n✅ STRENGTHS\n(2-3 specific things done well)\n\n⚠️ AREAS TO IMPROVE\n(2-3 specific, actionable improvements)\n\n💼 PROFESSIONALISM: [Excellent/Good/Needs Work]\n(One sentence reason)\n\n🎯 STRUCTURE & CLARITY: [Excellent/Good/Needs Work]\n(One sentence reason)\n\n💡 TOP TIP\n(The single most impactful improvement they can make right now)\n\nBe honest, direct, and constructive. This will help them land their dream job.`;
+
+  try{
+    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inputType:'audio',prompt,audioBase64})});
+    document.getElementById('feedbackLoading').style.display='none';
+    document.getElementById('feedbackBody').style.display='block';
+    let text='';
+    const reader=res.body.getReader(),decoder=new TextDecoder(),feedbackEl=document.getElementById('feedbackText');
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      text+=decoder.decode(value);feedbackEl.textContent=text;
+      const m=text.match(/(\d+)\/10/);if(m)document.getElementById('scoreNum').textContent=m[1]+'/10';
+    }
+    document.getElementById('restartWrap').style.display='flex';
+  }catch(e){
+    document.getElementById('feedbackLoading').style.display='none';
+    document.getElementById('feedbackBody').style.display='block';
+    document.getElementById('feedbackText').textContent='Error: '+e.message;
+    document.getElementById('restartWrap').style.display='flex';
+  }
+}
+
+function restart(){
+  resumeBase64=null;resumeData='';audioBase64=null;clearResume();
+  document.getElementById('recDone').style.display='none';
+  document.getElementById('recTime').textContent='00:00';
+  document.getElementById('recStatus').textContent='Click to start recording';
+  document.getElementById('getFeedbackBtn').disabled=true;
+  document.getElementById('analyzeBtn').disabled=true;
+  document.getElementById('analyzeBtnText').textContent='Analyze Resume →';
+  document.getElementById('analyzeBtnText').style.display='inline';
+  document.getElementById('analyzeBtn').onclick=analyzeResume;
+  goStep(1);
+}
+</script>
+</body>
 </html>
